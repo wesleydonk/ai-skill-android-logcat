@@ -18,7 +18,7 @@ Retrieve filtered `adb logcat` output from a connected Android device. Always du
 ## Invoke
 
 ```bash
-python3 ~/.claude/skills/android-logcat/scripts/logcat.py '<json>'
+bash ~/.claude/skills/android-logcat/scripts/logcat.sh '<json>'
 ```
 
 Parse the printed JSON and present entries as `[level] tag: message` with timestamps.

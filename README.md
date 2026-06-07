@@ -31,7 +31,7 @@ Claude will invoke this skill automatically when you ask things like:
 You can also call the script directly:
 
 ```bash
-python3 ~/.claude/skills/android-logcat/scripts/logcat.py '<json>'
+bash ~/.claude/skills/android-logcat/scripts/logcat.sh '<json>'
 ```
 
 ### Input parameters (all optional)
@@ -51,7 +51,8 @@ python3 ~/.claude/skills/android-logcat/scripts/logcat.py '<json>'
 
 ## Requirements
 
-- Python 3.9+
+- bash 4.2+
+- [`jq`](https://stedolan.github.io/jq/) on PATH
 - Android Platform Tools (`adb`) on PATH
 
 ## Structure
@@ -60,7 +61,7 @@ python3 ~/.claude/skills/android-logcat/scripts/logcat.py '<json>'
 android-logcat/
 ├── SKILL.md          # Skill instructions for Claude
 ├── scripts/
-│   └── logcat.py     # Self-contained adb logcat runner
+│   └── logcat.sh     # Self-contained adb logcat runner
 └── evals/
     └── evals.json    # Test cases
 ```

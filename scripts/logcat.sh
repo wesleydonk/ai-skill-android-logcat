@@ -12,7 +12,7 @@ die() { printf '%s\n' "$1" >&2; exit "${2:-1}"; }
 
 command -v jq  >/dev/null 2>&1 || die "jq is required but not found on PATH. Install jq to use this skill."
 command -v adb >/dev/null 2>&1 || die "Android Platform Tools not installed or not on PATH."
-
+command -v timeout >/dev/null 2>&1 || die "'timeout' is required but not found on PATH. Install coreutils or ensure timeout is available."
 # ── Input parsing ─────────────────────────────────────────────────────────────
 INPUT="${1:-}"
 [[ -z "$INPUT" ]] && die "Usage: $0 '<json>'"
@@ -116,7 +116,7 @@ fi
 if [[ "$app_not_running" == "true" ]]; then
     af_json=$(printf '%s' "$INPUT" | jq -c '{
         level:       (if .level then .level else null end),
-        tags:        (if (.tag|type)=="array" then .tag elif .tag then [.tag] else null end),
+        tag:         (if (.tag|type)=="array" then .tag elif .tag then [.tag] else null end),
         query:       (if .query then .query else null end),
         packageName: (if .packageName then .packageName else null end),
         tail:        (if .tail then .tail else null end)
@@ -228,6 +228,7 @@ function json_escape(s,    r) {
     r = s
     gsub(/\\/, "\\\\", r); gsub(/"/, "\\\"", r)
     gsub(/\t/, "\\t", r);  gsub(/\n/, "\\n", r); gsub(/\r/, "\\r", r)
+    gsub(/[[:cntrl:]]/, "", r)
     return r
 }
 
@@ -277,9 +278,10 @@ done { total++; next }
         matched_query++
     }
 
-    # Size cap
-    if (current_bytes + length(raw) > max_bytes) { truncated="true"; done=1; next }
-    current_bytes += length(raw)
+    # Size cap (match prior behavior: count message for parsed lines, raw for unparsed; include newline)
+    line_bytes = (ts != "" ? length(msg) : length(raw)) + 1
+    if (current_bytes + line_bytes > max_bytes) { truncated="true"; next }
+    current_bytes += line_bytes
     returned++
 
     if (ts != "") {
@@ -301,7 +303,7 @@ applied_filters_json=$(jq -n \
     --arg level "$level" --argjson tags "$tags_json" \
     --arg query "$query" --arg pkg "$package_name" --arg tail "$tail_count" \
     '{level:(if $level!="" then $level else null end),
-      tags:(if ($tags|length)>0 then $tags else null end),
+      tag:(if ($tags|length)>0 then $tags else null end),
       query:(if $query!="" then $query else null end),
       packageName:(if $pkg!="" then $pkg else null end),
       tail:(if $tail!="" then ($tail|tonumber) else null end)
@@ -344,7 +346,12 @@ fi
 
 raw_text_json=null
 if [[ "$include_raw" == "true" ]]; then
-    raw_text_json=$(printf '%s' "$logcat_out" | jq -Rs .)
+    raw_text=$(jq -r '(.raw // .message // "")' < "$tmp_entries")
+    if (( $(printf '%s' "$raw_text" | wc -c | tr -d ' ') > DEFAULT_MAX_BYTES )); then
+        raw_text=$(printf '%s' "$raw_text" | head -c "$DEFAULT_MAX_BYTES")
+        raw_text="${raw_text%$'\n'*}"
+    fi
+    raw_text_json=$(printf '%s' "$raw_text" | jq -Rs .)
 fi
 
 entries_json=$(jq -s . < "$tmp_entries")
